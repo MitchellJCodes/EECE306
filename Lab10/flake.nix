@@ -5,7 +5,8 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   };
 
-  outputs = { self, nixpkgs }:
+  outputs =
+    { self, nixpkgs }:
     let
       systems = [
         "x86_64-linux"
@@ -15,21 +16,26 @@
       ];
 
       forAllSystems = nixpkgs.lib.genAttrs systems;
-    in {
-      devShells = forAllSystems (system:
+    in
+    {
+      devShells = forAllSystems (
+        system:
         let
           pkgs = import nixpkgs {
             inherit system;
           };
-        in {
+        in
+        {
           default = pkgs.mkShell {
             packages = with pkgs; [
               octaveFull
+              python314Packages.miss-hit
               ghostscript
               graphicsmagick
               qt6.qtbase
             ];
           };
-        });
+        }
+      );
     };
 }
