@@ -137,7 +137,11 @@ figure; semilogx(murs, SF(:,1), 'o-', murs, SF(:,2), 's-'); grid on
 xlabel('mu_r of the shell'); ylabel('shielding factor')
 legend('thickness 0.10', 'thickness 0.25', 'location', 'northwest')
 title('Interior field reduction by a permeable shell')
-% The shell gives the magnetic field an easier path to travel across, so less of it passes through the space inside. It doesn't absorb the magnetic field, instead redirecting it. A superconducting shield works differently because it pushes magnnetic flux out through the Meissner effect. 
+% The shell gives the magnetic field an easier path to travel across,
+% so less of it passes through the space inside. It doesn't absorb the
+% magnetic field, instead redirecting it. A superconducting shield
+% works differently because it pushes magnnetic flux out through the
+% Meissner effect. 
 
 %% Interpretation
 % The mutual inductance was the same in both calculations, even though each loop took a turn acting as the source. This is expected though because of magnetic reciprocity, meaning the mutual inductance from loop A to B is equal to the mutual inductance from loop B to A. Seeing the same result helps confirm that the calculations are working correctly.
