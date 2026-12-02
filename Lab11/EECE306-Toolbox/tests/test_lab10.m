@@ -156,7 +156,7 @@ assert(abs(divOutside) < 1e-8, ...
 %% 9. Curl of an electrostatic field is zero
 charge = em.src.pointCharge(2e-9,[0 0 0]);
 FE = @(r) em.field.E(charge,r);
-curlE = em.op.curl(FE,[0.8 0.4 0.6; -0.7 0.5 0.9],1e-3);
+curlE = em.op.curl(FE,[0.8 0.4 0.6; -0.7 0.5 0.9],1e-4);
 assert(max(abs(curlE(:))) < 5e-7, ...
     'Curl of an electrostatic point-charge field should vanish.');
 
