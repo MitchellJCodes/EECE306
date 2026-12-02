@@ -45,4 +45,12 @@ and warnings.
 
 ## Current status
 
-Implemented magnetic field H.m and completed Lab09. Lab10 adds numerical curl and planar streamline visualization; the Lab10 notebook remains unchanged.
+Starting Lab11.
+
++em/+derive/force.m — force between charge sources or current sources.
+
++em/+derive/torque.m — torque about a specified reference point.
+
++em/+derive/energyH.m — magnetic energy per unit length.
+
++em/+derive/inductance.m — inductance calculated from magnetic field energy.
