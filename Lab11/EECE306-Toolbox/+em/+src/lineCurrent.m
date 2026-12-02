@@ -16,5 +16,6 @@ s.pos = pos;
 s.w = w;
 s.q = [];
 s.Idl = Idl;
+s.elementDimension = 'line';
 s.label = '';
 end

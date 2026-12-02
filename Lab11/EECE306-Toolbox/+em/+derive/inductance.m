@@ -10,7 +10,10 @@ function L = inductance(s,opts)
 %
 %   A sinh-stretched grid concentrates samples near the origin while
 %   retaining coverage of the full integration box. The field is
-%   evaluated in blocks to limit temporary memory use.
+%   evaluated in blocks to limit temporary memory use. For surface-current
+%   sources, each quadrature element represents a finite area patch; a
+%   soft-core Biot-Savart kernel with the patch's equivalent radius avoids
+%   the nonphysical self-energy spikes of treating every patch as a point.
 
 if nargin < 2 || isempty(opts), opts = struct(); end
 if ~isstruct(opts)
@@ -61,7 +64,7 @@ blockSize = 128;
 for first = 1:blockSize:size(points,1)
     last = min(size(points,1),first+blockSize-1);
     idx = first:last;
-    B = em.field.B(s,points(idx,:));
+    B = energyFieldB(s,points(idx,:));
     B2 = sum(B.^2,2);
     energy = energy + sum(B2.*volumeWeights(idx));
 end
@@ -90,4 +93,33 @@ te = -1 + (0:N)*(2/N);
 xe = halfWidth*sinh(alpha*te)/sinh(alpha);
 w = diff(xe);
 w = w(:).';
+end
+
+
+function B = energyFieldB(s,points)
+%ENERGYFIELDB Field used by the energy quadrature.
+% A surface-current quadrature element carries current over a finite patch.
+% A patch-area-scaled soft core regularizes the point-element Biot-Savart
+% kernel at the patch scale. Away from the source surface the result tends
+% toward the ordinary Biot-Savart field, while preventing grid samples near
+% individual quadrature nodes from dominating the volume-energy integral.
+if isfield(s,'elementDimension') && strcmp(s.elementDimension,'surface')
+    n = size(points,1);
+    B = zeros(n,3);
+    patchRadius = 0.43*sqrt(abs(s.w(:))/pi);
+    block = 64;
+    factor = em.const.mu0()/(4*pi);
+    for first = 1:block:n
+        last = min(n,first+block-1);
+        R = reshape(points(first:last,:),[],1,3) - ...
+            reshape(s.pos,1,[],3);
+        r2 = sum(R.^2,3) + reshape(patchRadius.^2,1,[],1);
+        dl = reshape(s.Idl,1,[],3);
+        C = cross(repmat(dl,last-first+1,1),R,3);
+        Bblock = factor*sum(C./(r2.^(3/2)),2);
+        B(first:last,:) = reshape(Bblock,last-first+1,3);
+    end
+else
+    B = em.field.B(s,points);
+end
 end

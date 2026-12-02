@@ -33,5 +33,6 @@ s.pos = pos;
 s.w = w(:);
 s.q = [];
 s.Idl = kval .* w(:);
+s.elementDimension = 'surface';
 s.label = '';
 end

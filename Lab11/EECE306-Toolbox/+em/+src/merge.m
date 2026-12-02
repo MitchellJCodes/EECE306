@@ -37,6 +37,14 @@ for k = 2:nargin
         error('em.src.merge:InvalidType', ...
             'Source type must be ''charge'' or ''current''.');
     end
+    dim1 = 'unknown'; dim2 = 'unknown';
+    if isfield(s,'elementDimension'), dim1 = s.elementDimension; end
+    if isfield(sk,'elementDimension'), dim2 = sk.elementDimension; end
+    if strcmp(dim1,dim2)
+        s.elementDimension = dim1;
+    else
+        s.elementDimension = 'mixed';
+    end
     s.pos = [s.pos; sk.pos];
     s.w = [s.w(:); sk.w(:)];
     if strcmp(s.type,'charge')
