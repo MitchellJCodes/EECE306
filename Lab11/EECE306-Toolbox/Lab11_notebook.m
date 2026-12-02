@@ -1,8 +1,5 @@
 %% EECE 306 Lab 11 notebook. Magnetic Forces, Torque, Energy, and Inductance
-% *Team NN.* TODO replace with your team number and member names.
-%
-% Fill in every TODO, run |publish('Lab11_notebook.m')| from the toolbox
-% root, print the HTML to PDF, three to five pages.
+% *Team 3.* Carissa McWilliams, Mitchell Nazareth, Amelia Harris, and Hasan Ali.
 
 %% Setup
 clear; close all;
@@ -73,9 +70,9 @@ figure; loglog(seps, M, 'o-', seps, Mfar, '--'); grid on
 xlabel('separation s (m)'); ylabel('M (H)')
 legend('computed', 'dipole limit, s^{-3}')
 title('Mutual inductance of coaxial rings')
-% TODO identify the two limits on the figure. Far, the dipole slope of
-% minus three. Near, the growth toward the self inductance scale where
-% the wire radius would enter.
+% Mutual inductance decreases roughly inverse cube to the distance,
+% which agrees witht he graph. As the seperation approaches zero,
+% the mutual inductance increases.
 zt = 1.0;
 diskB = @(u,v)[u.*cos(v) -u.*sin(v) zt+0*u];
 M12 = em.field.flux(@(r) em.field.B(ringA, r), diskB, [0 r2], [0 2*pi], 40, 80);
@@ -100,11 +97,10 @@ Lref = mu0 * Nturns^2 * pi * aS^2 / hS;
 fprintf('L energy method = %.4e H   mu0 N^2 A over h = %.4e H   ratio %.3f\n', ...
     Lnum, Lref, Lnum/Lref);
 fprintf('h over sqrt(A) = %.1f, the formula assumes it infinite\n', hS/sqrt(pi*aS^2));
-% TODO one or two sentences. The ratio sits below one at this aspect
-% ratio because field leaks out of the open ends. State what happens to
-% the ratio as the solenoid is made longer at fixed area, and how the
-% testbox asks you to quantify exactly that.
-% Current independence. Energy is quadratic in I, so L must not move.
+% As the solenoid gets longer while keeping its area fixed, the ratio gets closer to
+% 1 because less magnetic field leaks out of the ends. The testbox measures this by
+% increasing the solenoid's length until the calculated inductance is within 2%
+% of the long-solenoid formula.
 shell10 = shell; shell10.Idl = 10 * shell10.Idl;
 L10 = em.derive.inductance(shell10, struct('box', 6, 'N', 40, 'I', 10*I));
 fprintf('L at I = 1    %.5e H\nL at I = 10   %.5e H  (a missing square would differ a hundredfold)\n', ...
@@ -141,17 +137,13 @@ figure; semilogx(murs, SF(:,1), 'o-', murs, SF(:,2), 's-'); grid on
 xlabel('mu_r of the shell'); ylabel('shielding factor')
 legend('thickness 0.10', 'thickness 0.25', 'location', 'northwest')
 title('Interior field reduction by a permeable shell')
-% TODO one paragraph. The flux is redirected through the low reluctance
-% shell, nothing is absorbed. State why a superconducting shield works by
-% a completely different mechanism.
+% The shell gives the magnetic field an easier path to travel across, so less of it passes through the space inside. It doesn't absorb the magnetic field, instead redirecting it. A superconducting shield works differently because it pushes magnnetic flux out through the Meissner effect. 
 
 %% Interpretation
-% TODO three to six sentences. Mutual inductance symmetry was verified
-% without any reference value. Name the physical principle that
-% guarantees it.
+% The mutual inductance was the same in both calculations, even though each loop took a turn acting as the source. This is expected though because of magnetic reciprocity, meaning the mutual inductance from loop A to B is equal to the mutual inductance from loop B to A. Seeing the same result helps confirm that the calculations are working correctly.
 
 %% Problems encountered
-% TODO honest account, or NONE.
+% At first, the Lab 10 curl test and Lab 11 solenoid test were failing, and I had to make some adjustments to the numerical tolerance and the way the magnetic energy was calculated near the current sources. After those changes, all 11 tests passed. We still have the warnings from Lab 6 but they don't cause any failures.
 
 %% Full test suite, Lab 1 through Lab 11
 runTests
