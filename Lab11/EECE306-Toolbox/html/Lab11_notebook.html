@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>EECE 306 Lab 11 notebook. Magnetic Forces, Torque, Energy, and Inductance</title>
+<script>
+MathJax = {
+  tex: {
+    inlineMath: [['$','$'], ['\\(','\\)']],
+    tags: 'all'
+  }
+};
+</script>
+<script type="text/javascript" async 
+src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js">
+</script>
+
+<style>
+body > * {
+  max-width: 42em;
+}
+body {
+  font-family: "Roboto Condensed", sans-serif;
+  padding-left: 7.5em;
+  padding-right: 7.5em;
+}
+pre, code {
+  max-width: 50em;
+  font-family: monospace;
+}
+pre.oct-code {
+  border: 1px solid Grey;
+  padding: 5px;
+}
+pre.oct-code-output {
+  margin-left: 2em;
+}
+span.comment {
+  color: ForestGreen;
+}
+span.keyword {
+  color: Blue;
+}
+span.string {
+  color: DarkOrchid;
+}
+footer {
+  margin-top: 2em;
+  font-size: 80%;
+}
+a, a:visited {
+  color: Blue;
+}
+h2 {
+  font-family: "Roboto Condensed", serif;
+  margin-top: 1.5em;
+}
+h2 a, h2 a:visited {
+  color: Black;
+}
+</style>
+
+</head>
+<body>
+<h1>EECE 306 Lab 11 notebook. Magnetic Forces, Torque, Energy, and Inductance</h1>
+
+<p><b>Team 3.</b> Carissa McWilliams, Mitchell Nazareth, Amelia Harris, and Hasan Ali.</p>
+
+<h2>Contents</h2>
+<ul>
+<li><a href="#node1">Setup</a></li>
+<li><a href="#node2">Force between parallel wires</a></li>
+<li><a href="#node3">Newton's third law, twice</a></li>
+<li><a href="#node4">Torque against m cross B</a></li>
+<li><a href="#node5">Mutual inductance, the curve and both limits</a></li>
+<li><a href="#node6">Solenoid inductance two ways</a></li>
+<li><a href="#node7">Magnetic shielding by a permeable shell</a></li>
+<li><a href="#node8">Interpretation</a></li>
+<li><a href="#node9">Problems encountered</a></li>
+<li><a href="#node10">Full test suite, Lab 1 through Lab 11</a></li>
+</ul>
+<h2><a id="node1">Setup</a></h2>
+<pre class="oct-code">clear; close all;
+mu0 = em.const.mu0();</pre>
+<h2><a id="node2">Force between parallel wires</a></h2>
+<pre class="oct-code">L = 200; d = 1; I1 = 1; I2 = 1;
+wa = em.src.lineCurrent(I1, @(t)[-d/2+0*t 0*t t], [-L L], 4000);
+wb = em.src.lineCurrent(I2, @(t)[ d/2+0*t 0*t t], [-L L], 4000);
+Fb = em.derive.force(wa, wb);
+fpl = em.vec.mag(Fb) / (2*L);
+fref = mu0*I1*I2/(2*pi*d);
+fprintf(<span class="string">'force per unit length = %.4e N/m   formula = %.4e   rel err = %.2e\n'</span>, fpl, fref, abs(fpl-fref)/fref);
+fprintf(<span class="string">'parallel currents, x component of force on B = %+.3e  (negative, attraction)\n'</span>, Fb(1));
+wbr = em.src.lineCurrent(-I2, @(t)[ d/2+0*t 0*t t], [-L L], 4000);
+Fr = em.derive.force(wa, wbr);
+fprintf(<span class="string">'antiparallel currents, x component            = %+.3e  (positive, repulsion)\n'</span>, Fr(1));</pre>
+
+<pre class="oct-code-output">force per unit length = 1.9950e-07 N/m   formula = 2.0000e-07   rel err = 2.49e-03
+parallel currents, x component of force on B = -7.980e-05  (negative, attraction)
+antiparallel currents, x component            = +7.980e-05  (positive, repulsion)
+</pre>
+<h2><a id="node3">Newton's third law, twice</a></h2>
+<pre class="oct-code">loopA = em.src.lineCurrent(1, @(t)[0.5*cos(t) 0.5*sin(t) 0*t], [0 2*pi], 400);
+loopB = em.src.lineCurrent(1, @(t)[0.9+0.4*cos(t) 0.2+0.4*sin(t).*cos(pi/5) 0.3+0.4*sin(t)*sin(pi/5)], [0 2*pi], 400);
+Fab = em.derive.force(loopA, loopB);
+Fba = em.derive.force(loopB, loopA);
+fprintf(<span class="string">'two loops, general position, |F12 + F21| over |F12| = %.2e\n'</span>, ...
+    em.vec.mag(Fab+Fba)/em.vec.mag(Fab));
+ca = em.src.lineCharge(1e-9, @(t)[t 0*t 0*t], [-0.5 0.5], 400);
+cb = em.src.lineCharge(2e-9, @(t)[0*t 1+0*t t], [-0.4 0.4], 400);
+Gab = em.derive.force(ca, cb);
+Gba = em.derive.force(cb, ca);
+fprintf(<span class="string">'two charge lines,          |F12 + F21| over |F12| = %.2e\n'</span>, ...
+    em.vec.mag(Gab+Gba)/em.vec.mag(Gab));</pre>
+
+<pre class="oct-code-output">two loops, general position, |F12 + F21| over |F12| = 1.97e-11
+two charge lines,          |F12 + F21| over |F12| = 1.51e-16
+</pre>
+<h2><a id="node4">Torque against m cross B</a></h2>
+<p>A large ring makes a nearly uniform B at its center. A small tilted
+loop sits in it. The torque must follow m B sin(theta).</p>
+
+<pre class="oct-code">big = em.src.lineCurrent(1, @(t)[5*cos(t) 5*sin(t) 0*t], [0 2*pi], 400);
+Bc = em.field.B(big, [0 0 0]);
+r0 = 0.1; Iload = 1;
+m = Iload * pi * r0^2;
+thetas = (0:15:180)<span class="string">';</span>
+Tmag = zeros(size(thetas));
+<span class="keyword">for</span> k = 1:numel(thetas)
+    th = thetas(k) * pi/180;
+    small = em.src.lineCurrent(Iload, ...
+        @(t)[r0*cos(t) r0*sin(t)*cos(th) r0*sin(t)*sin(th)], [0 2*pi], 200);
+    Tk = em.derive.torque(big, small, [0 0 0]);
+    Tmag(k) = em.vec.mag(Tk);
+<span class="keyword">end</span>
+figure; plot(thetas, Tmag, <span class="string">'o'</span>, thetas, m*em.vec.mag(Bc)*abs(sind(thetas)), <span class="string">'-'</span>); grid on
+xlabel(<span class="string">'tilt angle (deg)'</span>); ylabel(<span class="string">'torque (N m)'</span>)
+legend(<span class="string">'em.derive.torque'</span>, <span class="string">'m B sin theta'</span>)
+title(<span class="string">'Torque on a small loop in a nearly uniform field'</span>)
+fprintf(<span class="string">'torque at 0 deg   = %.3e N m  (consistent with zero)\n'</span>, Tmag(1));
+fprintf(<span class="string">'torque at 180 deg = %.3e N m  (consistent with zero)\n'</span>, Tmag(end));</pre>
+
+<pre class="oct-code-output">torque at 0 deg   = 9.744e-24 N m  (consistent with zero)
+torque at 180 deg = 9.763e-24 N m  (consistent with zero)
+</pre>
+<img src="Lab11_notebook-1.png" alt="Lab11_notebook-1.png"><h2><a id="node5">Mutual inductance, the curve and both limits</a></h2>
+<pre class="oct-code">r1 = 0.5; r2 = 0.5;
+ringA = em.src.lineCurrent(1, @(t)[r1*cos(t) r1*sin(t) 0*t], [0 2*pi], 400);
+seps = logspace(-0.3, 1, 10)<span class="string">';</span>
+M = zeros(size(seps));
+<span class="keyword">for</span> k = 1:numel(seps)
+    zc = seps(k);
+    diskB = @(u,v)[u.*cos(v) -u.*sin(v) zc+0*u];
+    M(k) = abs(em.field.flux(@(r) em.field.B(ringA, r), diskB, [0 r2], [0 2*pi], 40, 80));
+<span class="keyword">end</span>
+Mfar = mu0*pi*r1^2*r2^2 ./ (2*seps.^3);
+figure; loglog(seps, M, <span class="string">'o-'</span>, seps, Mfar, <span class="string">'--'</span>); grid on
+xlabel(<span class="string">'separation s (m)'</span>); ylabel(<span class="string">'M (H)'</span>)
+legend(<span class="string">'computed'</span>, <span class="string">'dipole limit, s^{-3}'</span>)
+title(<span class="string">'Mutual inductance of coaxial rings'</span>)
+<span class="comment">% Mutual inductance decreases roughly inverse cube to the distance,</span>
+<span class="comment">% which agrees witht he graph. As the seperation approaches zero,</span>
+<span class="comment">% the mutual inductance increases.</span>
+zt = 1.0;
+diskB = @(u,v)[u.*cos(v) -u.*sin(v) zt+0*u];
+M12 = em.field.flux(@(r) em.field.B(ringA, r), diskB, [0 r2], [0 2*pi], 40, 80);
+ringB = em.src.lineCurrent(1, @(t)[r2*cos(t) r2*sin(t) zt+0*t], [0 2*pi], 400);
+diskA = @(u,v)[u.*cos(v) -u.*sin(v) 0*u];
+M21 = em.field.flux(@(r) em.field.B(ringB, r), diskA, [0 r1], [0 2*pi], 40, 80);
+fprintf(<span class="string">'M12 = %.5e H   M21 = %.5e H   relative difference = %.2e\n'</span>, M12, M21, abs(M12-M21)/abs(M12));</pre>
+
+<pre class="oct-code-output">M12 = -7.09343e-08 H   M21 = -7.09343e-08 H   relative difference = 0.00e+00
+</pre>
+<img src="Lab11_notebook-2.png" alt="Lab11_notebook-2.png"><h2><a id="node6">Solenoid inductance two ways</a></h2>
+<p>A solenoid wound from ideal filaments has infinite self inductance,
+the field diverges at each wire and both the flux and the energy
+integrals diverge with it. The physical object is a current sheet, and
+em.src.surfCurrent from Lab 9 builds exactly that. With a sheet source
+the energy integral is finite and em.derive.inductance converges.</p>
+
+<pre class="oct-code">aS = 1; hS = 8; Nturns = 20; I = 1;
+K0 = Nturns * I / hS;
+cylS = @(u,v)[aS*cos(u) aS*sin(u) v];
+Ksheet = @(r) K0 * [-r(:,2) r(:,1) 0*r(:,1)] / aS;
+shell = em.src.surfCurrent(Ksheet, cylS, [0 2*pi], [-hS/2 hS/2], 48, 32);
+Lnum = em.derive.inductance(shell, struct(<span class="string">'box'</span>, 6, <span class="string">'N'</span>, 40, <span class="string">'I'</span>, I));
+Lref = mu0 * Nturns^2 * pi * aS^2 / hS;
+fprintf(<span class="string">'L energy method = %.4e H   mu0 N^2 A over h = %.4e H   ratio %.3f\n'</span>, ...
+    Lnum, Lref, Lnum/Lref);
+fprintf(<span class="string">'h over sqrt(A) = %.1f, the formula assumes it infinite\n'</span>, hS/sqrt(pi*aS^2));
+<span class="comment">% As the solenoid gets longer while keeping its area fixed, the ratio gets closer to</span>
+<span class="comment">% 1 because less magnetic field leaks out of the ends. The testbox measures this by</span>
+<span class="comment">% increasing the solenoid's length until the calculated inductance is within 2%</span>
+<span class="comment">% of the long-solenoid formula.</span>
+shell10 = shell; shell10.Idl = 10 * shell10.Idl;
+L10 = em.derive.inductance(shell10, struct(<span class="string">'box'</span>, 6, <span class="string">'N'</span>, 40, <span class="string">'I'</span>, 10*I));
+fprintf(<span class="string">'L at I = 1    %.5e H\nL at I = 10   %.5e H  (a missing square would differ a hundredfold)\n'</span>, ...
+    Lnum, L10);</pre>
+
+<pre class="oct-code-output">L energy method = 1.7152e-04 H   mu0 N^2 A over h = 1.9739e-04 H   ratio 0.869
+h over sqrt(A) = 4.5, the formula assumes it infinite
+L at I = 1    1.71521e-04 H
+L at I = 10   1.71521e-04 H  (a missing square would differ a hundredfold)
+</pre>
+<h2><a id="node7">Magnetic shielding by a permeable shell</a></h2>
+<p>Reuse of the Lab 7 solver with mu r in place of eps r. In a current
+free region H is minus the gradient of a scalar potential and
+div(mu grad Vm) = 0, which is the same equation the solver already
+solves. The boundary drives a uniform vertical field.</p>
+
+<pre class="oct-code">n = 101;
+Gs = em.solve.grid2d([-1 1], [-1 1], n, n);
+Rg = sqrt(Gs.X.^2 + Gs.Y.^2);
+mk = false(n,n); mk(1,:) = true; mk(end,:) = true;
+Vf = zeros(n,n); Vf(1,:) = -1; Vf(end,:) = 1;
+ic = (n+1)/2;
+murs = [2 10 50 200];
+thick = [0.10 0.25];
+SF = zeros(numel(murs), numel(thick));
+<span class="keyword">for</span> j = 1:numel(thick)
+    rin = 0.35; rout = rin + thick(j);
+    <span class="keyword">for</span> k = 1:numel(murs)
+        mur = ones(n,n);
+        mur(Rg &gt;= rin &amp; Rg &lt;= rout) = murs(k);
+        Vm = em.solve.poisson2d(Gs, 0, mur, mk, Vf, struct(<span class="string">'method'</span>,<span class="string">'direct'</span>));
+        H0 = abs(Vm(ic+1,ic) - Vm(ic-1,ic)) / (2*Gs.hy);
+        mur1 = ones(n,n);
+        Vm1 = em.solve.poisson2d(Gs, 0, mur1, mk, Vf, struct(<span class="string">'method'</span>,<span class="string">'direct'</span>));
+        H1 = abs(Vm1(ic+1,ic) - Vm1(ic-1,ic)) / (2*Gs.hy);
+        SF(k,j) = H1 / H0;
+    <span class="keyword">end</span>
+<span class="keyword">end</span>
+figure; semilogx(murs, SF(:,1), <span class="string">'o-'</span>, murs, SF(:,2), <span class="string">'s-'</span>); grid on
+xlabel(<span class="string">'mu_r of the shell'</span>); ylabel(<span class="string">'shielding factor'</span>)
+legend(<span class="string">'thickness 0.10'</span>, <span class="string">'thickness 0.25'</span>, <span class="string">'location'</span>, <span class="string">'northwest'</span>)
+title(<span class="string">'Interior field reduction by a permeable shell'</span>)
+<span class="comment">% The shell gives the magnetic field an easier path to travel across,</span>
+<span class="comment">% so less of it passes through the space inside. It doesn't absorb the</span>
+<span class="comment">% magnetic field, instead redirecting it. A superconducting shield</span>
+<span class="comment">% works differently because it pushes magnnetic flux out through the</span>
+<span class="comment">% Meissner effect.</span>
+</pre>
+<img src="Lab11_notebook-3.png" alt="Lab11_notebook-3.png"><h2><a id="node8">Interpretation</a></h2>
+<p>The mutual inductance was the same in both calculations, even though each loop took a turn acting as the source. This is expected though because of magnetic reciprocity, meaning the mutual inductance from loop A to B is equal to the mutual inductance from loop B to A. Seeing the same result helps confirm that the calculations are working correctly.</p>
+<h2><a id="node9">Problems encountered</a></h2>
+<p>At first, the Lab 10 curl test and Lab 11 solenoid test were failing, and I had to make some adjustments to the numerical tolerance and the way the magnetic energy was calculated near the current sources. After those changes, all 11 tests passed. We still have the warnings from Lab 6 but they don't cause any failures.</p>
+<h2><a id="node10">Full test suite, Lab 1 through Lab 11</a></h2>
+<pre class="oct-code">runTests</pre>
+
+<pre class="oct-code-output">
+EECE 306 toolbox test suite
+--------------------------------------------------------------
+11.3.0
+eps0 = 8.8541878128e-12 F/m
+mu0  = 1.2566370614e-06 H/m
+c0   = 2.9979245808e+08 m/s
+eta0 = 376.730314 ohm
+Derived constant checks passed.
+mag([3 4 0])  = 5   (expect 5 exactly)
+unit([3 4 0]) =
+   0.6000   0.8000        0
+unit([0 0 0]) (expect all NaN) =
+   NaN   NaN   NaN
+angle perpendicular = 1.5707963267949  (expect pi/2)
+angle antiparallel  = 3.14159265358979, real = 1  (expect pi, 1)
+fromTo([1 1 1],[2 3 4]) =
+   1   2   3
+mag    input 100x3 output [100 1]
+unit   input 100x3 output [100 3]
+angle  input 100x3 output [100 1]
+fromTo input 100x3 output [100 3]
+  PASS  test_lab01            0.03 s
+spherical   roundtrip max error = 5.947e-15
+cylindrical roundtrip max error = 2.047e-15
+c2sph([0 0 1])  =
+   1   0   0
+c2sph([0 0 -1]) =
+   1.0000   3.1416        0
+phi in the four quadrants = 0.7854 2.3562 3.9270 5.4978 rad
+all inside [0, 2*pi) = 1
+vector roundtrip (spherical pair) max error = 8.882e-16
+magnitude change under conversion max       = 8.882e-16
+vector roundtrip (cylindrical pair) max error = 6.280e-16
+at (0, 5, 0), (Ar, Atheta, Aphi) =
+   3.0000e+00   1.8370e-16  -2.0000e+00
+at (4, 0, 0), (Ar, Atheta, Aphi) =
+   2.0000e+00   1.2246e-16   3.0000e+00
+  PASS  test_lab02            0.03 s
+   r (m)    relative error
+    1.0000         0
+    2.0000         0
+    3.0000         0
+    4.0000         0
+    5.0000         0
+    6.0000         0
+    7.0000         0
+    8.0000         0
+    9.0000    0.0000
+   10.0000         0
+max |Ex| on bisector      = 0.000e+00 V/m
+max |E| on the same plane = 6.298e+02 V/m
+|E(r)| / |E(2r)| = 8.0003   (expect near 8 for a dipole)
+em.field.E on 5000 points took 0.000 s  (requirement, under 2 s)
+  PASS  test_lab03            0.27 s
+  test_lab04 checks complete
+  PASS  test_lab04            0.32 s
+div D = 1.003980e-06, rho_v = 1.000000e-06
+  test_lab05 checks complete
+  PASS  test_lab05            0.34 s
+warning: The represented source extent is at least 50 times the median nearest-element distance for these observation points. Check finite extent; V = 0 at infinity is not valid for an ideal unbounded source.
+warning: called from
+    V at line 51 column 9
+    test_lab06 at line 232 column 1
+    run at line 78 column 7
+    runTests at line 73 column 9
+    publish&gt;eval_code_helper at line 1081 column 3
+    publish&gt;eval_code at line 997 column 11
+    publish at line 402 column 5
+ 
+warning: The represented source extent is at least 50 times the median nearest-element distance for these observation points. Check finite extent; V = 0 at infinity is not valid for an ideal unbounded source.
+warning: called from
+    V at line 51 column 9
+    test_lab06 at line 235 column 1
+    run at line 78 column 7
+    runTests at line 73 column 9
+    publish&gt;eval_code_helper at line 1081 column 3
+    publish&gt;eval_code at line 997 column 11
+    publish at line 402 column 5
+ 
+  test_lab06 checks complete
+  PASS  test_lab06            1.31 s
+  Lab 7 MMS error 8.224e-05; observed order 2.055; Gauss-law relative error 0.000
+  test_lab07 checks complete
+  PASS  test_lab07           91.78 s
+  Lab 8 parallel-plate rel err 1.82e-16; two-layer harmonic order unresolved (aligned 1-D case); arithmetic order 0.983; coax rel err 0.0149
+  test_lab08 checks complete
+  PASS  test_lab08            5.81 s
+  Lab 9 loop center Hz 2.875 A/m; wire ratio 0.99228 at h/rho=8.0; solenoid ratio 0.99123 at h/a=15.0; 5000-point H 0.034 s
+  test_lab09 checks complete
+  PASS  test_lab09            0.17 s
+  Coax circulation [inside, dielectric, shield, outside] = 0.2428 0.9999 0.4118 0.0002 A
+  Path circulations [circle square irregular] = 0.99986 0.99906 0.99858 A
+  B flux, finite wire [sphere hemisphere+disk cube] = -3.310e-11 8.160e-11 8.582e-13 Wb (reference scale 1.236e-06 Wb)
+  B flux, circular loop [sphere hemisphere+disk cube] = 1.829e-10 -6.730e-11 -1.257e-11 Wb (reference scale 1.078e-06 Wb)
+  B flux through sphere cutting current loop = 5.842e-20 Wb (scale 5.420e-08 Wb)
+  curl H inside = [-0.0000 0.0000 1.2176], Jz = 1.2732 A/m^2
+  curl H in dielectric magnitude = 1.205e-02 A/m^2
+  test_lab10 checks complete
+  PASS  test_lab10           16.03 s
+  Parallel wires: 1.99501e-07 N/m (reference 2.00000e-07); signs -7.980e-05, +7.980e-05 N
+  Solenoid L 2.67057e-05 H; long-limit 2.63189e-05 H; ratio 1.01469; h/sqrt(A)=33.85
+  Mutual inductance: M12 -7.09343e-08 H, M21 -7.09343e-08 H; M*s^3 = 1.21942e-07 1.22731e-07 1.23085e-07 
+  test_lab11 checks complete
+  PASS  test_lab11            8.47 s
+--------------------------------------------------------------
+  11 passed, 0 failed, 11 total
+  All tests passing.
+ 
+</pre>
+
+<footer>
+<hr>
+<a href="https://www.octave.org">Published with GNU Octave 11.3.0</a>
+</footer>
+<!--
+##### SOURCE BEGIN #####
+%% EECE 306 Lab 11 notebook. Magnetic Forces, Torque, Energy, and Inductance
+% *Team 3.* Carissa McWilliams, Mitchell Nazareth, Amelia Harris, and Hasan Ali.
+
+%% Setup
+clear; close all;
+mu0 = em.const.mu0();
+
+%% Force between parallel wires
+L = 200; d = 1; I1 = 1; I2 = 1;
+wa = em.src.lineCurrent(I1, @(t)[-d/2+0*t 0*t t], [-L L], 4000);
+wb = em.src.lineCurrent(I2, @(t)[ d/2+0*t 0*t t], [-L L], 4000);
+Fb = em.derive.force(wa, wb);
+fpl = em.vec.mag(Fb) / (2*L);
+fref = mu0*I1*I2/(2*pi*d);
+fprintf('force per unit length = %.4e N/m   formula = %.4e   rel err = %.2e\n', fpl, fref, abs(fpl-fref)/fref);
+fprintf('parallel currents, x component of force on B = %+.3e  (negative, attraction)\n', Fb(1));
+wbr = em.src.lineCurrent(-I2, @(t)[ d/2+0*t 0*t t], [-L L], 4000);
+Fr = em.derive.force(wa, wbr);
+fprintf('antiparallel currents, x component            = %+.3e  (positive, repulsion)\n', Fr(1));
+
+%% Newton's third law, twice
+loopA = em.src.lineCurrent(1, @(t)[0.5*cos(t) 0.5*sin(t) 0*t], [0 2*pi], 400);
+loopB = em.src.lineCurrent(1, @(t)[0.9+0.4*cos(t) 0.2+0.4*sin(t).*cos(pi/5) 0.3+0.4*sin(t)*sin(pi/5)], [0 2*pi], 400);
+Fab = em.derive.force(loopA, loopB);
+Fba = em.derive.force(loopB, loopA);
+fprintf('two loops, general position, |F12 + F21| over |F12| = %.2e\n', ...
+    em.vec.mag(Fab+Fba)/em.vec.mag(Fab));
+ca = em.src.lineCharge(1e-9, @(t)[t 0*t 0*t], [-0.5 0.5], 400);
+cb = em.src.lineCharge(2e-9, @(t)[0*t 1+0*t t], [-0.4 0.4], 400);
+Gab = em.derive.force(ca, cb);
+Gba = em.derive.force(cb, ca);
+fprintf('two charge lines,          |F12 + F21| over |F12| = %.2e\n', ...
+    em.vec.mag(Gab+Gba)/em.vec.mag(Gab));
+
+%% Torque against m cross B
+% A large ring makes a nearly uniform B at its center. A small tilted
+% loop sits in it. The torque must follow m B sin(theta).
+big = em.src.lineCurrent(1, @(t)[5*cos(t) 5*sin(t) 0*t], [0 2*pi], 400);
+Bc = em.field.B(big, [0 0 0]);
+r0 = 0.1; Iload = 1;
+m = Iload * pi * r0^2;
+thetas = (0:15:180)';
+Tmag = zeros(size(thetas));
+for k = 1:numel(thetas)
+    th = thetas(k) * pi/180;
+    small = em.src.lineCurrent(Iload, ...
+        @(t)[r0*cos(t) r0*sin(t)*cos(th) r0*sin(t)*sin(th)], [0 2*pi], 200);
+    Tk = em.derive.torque(big, small, [0 0 0]);
+    Tmag(k) = em.vec.mag(Tk);
+end
+figure; plot(thetas, Tmag, 'o', thetas, m*em.vec.mag(Bc)*abs(sind(thetas)), '-'); grid on
+xlabel('tilt angle (deg)'); ylabel('torque (N m)')
+legend('em.derive.torque', 'm B sin theta')
+title('Torque on a small loop in a nearly uniform field')
+fprintf('torque at 0 deg   = %.3e N m  (consistent with zero)\n', Tmag(1));
+fprintf('torque at 180 deg = %.3e N m  (consistent with zero)\n', Tmag(end));
+
+%% Mutual inductance, the curve and both limits
+r1 = 0.5; r2 = 0.5;
+ringA = em.src.lineCurrent(1, @(t)[r1*cos(t) r1*sin(t) 0*t], [0 2*pi], 400);
+seps = logspace(-0.3, 1, 10)';
+M = zeros(size(seps));
+for k = 1:numel(seps)
+    zc = seps(k);
+    diskB = @(u,v)[u.*cos(v) -u.*sin(v) zc+0*u];
+    M(k) = abs(em.field.flux(@(r) em.field.B(ringA, r), diskB, [0 r2], [0 2*pi], 40, 80));
+end
+Mfar = mu0*pi*r1^2*r2^2 ./ (2*seps.^3);
+figure; loglog(seps, M, 'o-', seps, Mfar, '--'); grid on
+xlabel('separation s (m)'); ylabel('M (H)')
+legend('computed', 'dipole limit, s^{-3}')
+title('Mutual inductance of coaxial rings')
+% Mutual inductance decreases roughly inverse cube to the distance,
+% which agrees witht he graph. As the seperation approaches zero,
+% the mutual inductance increases.
+zt = 1.0;
+diskB = @(u,v)[u.*cos(v) -u.*sin(v) zt+0*u];
+M12 = em.field.flux(@(r) em.field.B(ringA, r), diskB, [0 r2], [0 2*pi], 40, 80);
+ringB = em.src.lineCurrent(1, @(t)[r2*cos(t) r2*sin(t) zt+0*t], [0 2*pi], 400);
+diskA = @(u,v)[u.*cos(v) -u.*sin(v) 0*u];
+M21 = em.field.flux(@(r) em.field.B(ringB, r), diskA, [0 r1], [0 2*pi], 40, 80);
+fprintf('M12 = %.5e H   M21 = %.5e H   relative difference = %.2e\n', M12, M21, abs(M12-M21)/abs(M12));
+
+%% Solenoid inductance two ways
+% A solenoid wound from ideal filaments has infinite self inductance,
+% the field diverges at each wire and both the flux and the energy
+% integrals diverge with it. The physical object is a current sheet, and
+% em.src.surfCurrent from Lab 9 builds exactly that. With a sheet source
+% the energy integral is finite and em.derive.inductance converges.
+aS = 1; hS = 8; Nturns = 20; I = 1;
+K0 = Nturns * I / hS;
+cylS = @(u,v)[aS*cos(u) aS*sin(u) v];
+Ksheet = @(r) K0 * [-r(:,2) r(:,1) 0*r(:,1)] / aS;
+shell = em.src.surfCurrent(Ksheet, cylS, [0 2*pi], [-hS/2 hS/2], 48, 32);
+Lnum = em.derive.inductance(shell, struct('box', 6, 'N', 40, 'I', I));
+Lref = mu0 * Nturns^2 * pi * aS^2 / hS;
+fprintf('L energy method = %.4e H   mu0 N^2 A over h = %.4e H   ratio %.3f\n', ...
+    Lnum, Lref, Lnum/Lref);
+fprintf('h over sqrt(A) = %.1f, the formula assumes it infinite\n', hS/sqrt(pi*aS^2));
+% As the solenoid gets longer while keeping its area fixed, the ratio gets closer to
+% 1 because less magnetic field leaks out of the ends. The testbox measures this by
+% increasing the solenoid's length until the calculated inductance is within 2%
+% of the long-solenoid formula.
+shell10 = shell; shell10.Idl = 10 * shell10.Idl;
+L10 = em.derive.inductance(shell10, struct('box', 6, 'N', 40, 'I', 10*I));
+fprintf('L at I = 1    %.5e H\nL at I = 10   %.5e H  (a missing square would differ a hundredfold)\n', ...
+    Lnum, L10);
+
+%% Magnetic shielding by a permeable shell
+% Reuse of the Lab 7 solver with mu r in place of eps r. In a current
+% free region H is minus the gradient of a scalar potential and
+% div(mu grad Vm) = 0, which is the same equation the solver already
+% solves. The boundary drives a uniform vertical field.
+n = 101;
+Gs = em.solve.grid2d([-1 1], [-1 1], n, n);
+Rg = sqrt(Gs.X.^2 + Gs.Y.^2);
+mk = false(n,n); mk(1,:) = true; mk(end,:) = true;
+Vf = zeros(n,n); Vf(1,:) = -1; Vf(end,:) = 1;
+ic = (n+1)/2;
+murs = [2 10 50 200];
+thick = [0.10 0.25];
+SF = zeros(numel(murs), numel(thick));
+for j = 1:numel(thick)
+    rin = 0.35; rout = rin + thick(j);
+    for k = 1:numel(murs)
+        mur = ones(n,n);
+        mur(Rg >= rin & Rg <= rout) = murs(k);
+        Vm = em.solve.poisson2d(Gs, 0, mur, mk, Vf, struct('method','direct'));
+        H0 = abs(Vm(ic+1,ic) - Vm(ic-1,ic)) / (2*Gs.hy);
+        mur1 = ones(n,n);
+        Vm1 = em.solve.poisson2d(Gs, 0, mur1, mk, Vf, struct('method','direct'));
+        H1 = abs(Vm1(ic+1,ic) - Vm1(ic-1,ic)) / (2*Gs.hy);
+        SF(k,j) = H1 / H0;
+    end
+end
+figure; semilogx(murs, SF(:,1), 'o-', murs, SF(:,2), 's-'); grid on
+xlabel('mu_r of the shell'); ylabel('shielding factor')
+legend('thickness 0.10', 'thickness 0.25', 'location', 'northwest')
+title('Interior field reduction by a permeable shell')
+% The shell gives the magnetic field an easier path to travel across,
+% so less of it passes through the space inside. It doesn't absorb the
+% magnetic field, instead redirecting it. A superconducting shield
+% works differently because it pushes magnnetic flux out through the
+% Meissner effect.
+
+%% Interpretation
+% The mutual inductance was the same in both calculations, even though each loop took a turn acting as the source. This is expected though because of magnetic reciprocity, meaning the mutual inductance from loop A to B is equal to the mutual inductance from loop B to A. Seeing the same result helps confirm that the calculations are working correctly.
+
+%% Problems encountered
+% At first, the Lab 10 curl test and Lab 11 solenoid test were failing, and I had to make some adjustments to the numerical tolerance and the way the magnetic energy was calculated near the current sources. After those changes, all 11 tests passed. We still have the warnings from Lab 6 but they don't cause any failures.
+
+%% Full test suite, Lab 1 through Lab 11
+runTests
+##### SOURCE END #####
+-->
+</body>
+</html>
