@@ -39,14 +39,18 @@ if ~isstruct(s) || ~isfield(s,'type') || ~strcmp(s.type,'current')
         's must be a discretized current source.');
 end
 
-% Smoothly cluster points near the origin. Nonuniform trapezoidal weights
-% preserve the volume integral on the stretched Cartesian grid.
-x = stretchedAxis(box(1),N(1),2.5);
-y = stretchedAxis(box(2),N(2),2.5);
-% Use a milder stretch along z so long sources and their end fields are
-% sampled more evenly over the full axial extent.
-z = stretchedAxis(box(3),N(3),1.0);
-wx = trapWeights(x); wy = trapWeights(y); wz = trapWeights(z);
+% Integrate with a tensor-product midpoint rule on a smoothly stretched
+% Cartesian grid.  Midpoint samples avoid evaluating the field directly
+% on source boundaries (where an ideal current sheet has a field jump and
+% its point-element discretization is poorly behaved).  Cell widths are
+% computed from the mapped grid edges, so the volume weights remain valid
+% for the nonuniform axes.
+x = cellAxis(box(1),N(1),2.5);
+y = cellAxis(box(2),N(2),2.5);
+z = cellAxis(box(3),N(3),1.0);
+wx = cellWidths(box(1),N(1),2.5);
+wy = cellWidths(box(2),N(2),2.5);
+wz = cellWidths(box(3),N(3),1.0);
 [X,Y,Z] = ndgrid(x,y,z);
 [WX,WY,WZ] = ndgrid(wx,wy,wz);
 points = [X(:),Y(:),Z(:)];
@@ -73,17 +77,17 @@ else
 end
 end
 
-function x = stretchedAxis(halfWidth,N,alpha)
-t = linspace(-1,1,N);
+function x = cellAxis(halfWidth,N,alpha)
+% Midpoints in computational coordinates, mapped to the physical interval.
+t = -1 + ((1:N)-0.5)*(2/N);
 x = halfWidth*sinh(alpha*t)/sinh(alpha);
+x = x(:).';
 end
 
-function w = trapWeights(x)
-n = numel(x);
-w = zeros(1,n);
-w(1) = (x(2)-x(1))/2;
-w(n) = (x(n)-x(n-1))/2;
-for k = 2:n-1
-    w(k) = (x(k+1)-x(k-1))/2;
-end
+function w = cellWidths(halfWidth,N,alpha)
+% Physical widths of the mapped cells, including the two boundary cells.
+te = -1 + (0:N)*(2/N);
+xe = halfWidth*sinh(alpha*te)/sinh(alpha);
+w = diff(xe);
+w = w(:).';
 end
